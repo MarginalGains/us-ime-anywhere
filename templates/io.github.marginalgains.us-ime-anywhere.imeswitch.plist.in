@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- install.sh が __DEST__ / __ROMAN_ID__ を置き換えて ~/Library/LaunchAgents に置く -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.marginalgains.us-ime-anywhere.imeswitch</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__DEST__/IMESwitch.app/Contents/MacOS/imeswitch</string>
+		<string>--roman</string>
+		<string>__ROMAN_ID__</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>__DEST__/log/imeswitch.log</string>
+	<key>StandardErrorPath</key>
+	<string>__DEST__/log/imeswitch.log</string>
+</dict>
+</plist>

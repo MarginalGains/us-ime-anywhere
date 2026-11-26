@@ -1,0 +1,21 @@
+# ビルド成果物
+/build/
+*.app/
+imeswitch
+select-usanywhere
+kbtool
+gen-keylayout
+*.o
+*.swiftmodule
+module-cache/
+
+# 生成物(install.sh が利用者の Mac 上で生成する。Apple のレイアウトデータ由来なので配布しない)
+*.keylayout
+
+# ログ・控え
+*.log
+*.bak
+*.backup.plist
+
+# macOS
+.DS_Store

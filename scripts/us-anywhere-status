@@ -1,0 +1,107 @@
+#!/bin/sh
+# US (Anywhere) 環境の健全性をまとめて表示する。
+# 記号がおかしくなったら、まずこれを実行して赤い項目を探す。
+
+D="$HOME/.local/share/us-ime-anywhere"
+LABEL_SELECT=io.github.marginalgains.us-ime-anywhere.select
+LABEL_IMESWITCH=io.github.marginalgains.us-ime-anywhere.imeswitch
+ok()  { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+ng()  { printf '  \033[31m✗\033[0m %s\n' "$1"; }
+info() { printf '  - %s\n' "$1"; }
+
+echo "=== レイアウトファイル ==="
+if [ -f "$HOME/Library/Keyboard Layouts/USAnywhere.keylayout" ]; then
+    ok "~/Library/Keyboard Layouts/USAnywhere.keylayout"
+else
+    ng "レイアウトが無い → install.sh を実行し直す"
+fi
+
+echo "=== 選択中の入力ソース ==="
+sel=$(defaults read com.apple.HIToolbox AppleSelectedInputSources 2>/dev/null)
+cur=$(printf '%s' "$sel" | sed -n 's/.*KeyboardLayout Name" = \(.*\);/\1/p' | tr -d '"' | head -1)
+if [ "$cur" = "US (Anywhere)" ]; then
+    ok "US (Anywhere)"
+elif printf '%s' "$sel" | grep -q Kotoeri; then
+    # 日本語入力中。ことえりは Australian を使うのでこれも正常な状態
+    ok "日本語入力(ことえり) — Ctrl+Option+E で英数に戻る"
+elif [ -n "$cur" ]; then
+    ng "$cur が選択中 → $D/bin/us-anywhere-login.sh を実行"
+else
+    ng "想定外の入力ソース → $D/bin/us-anywhere-login.sh を実行"
+fi
+
+echo "=== 有効な入力ソース ==="
+enabled=$(defaults read com.apple.HIToolbox AppleEnabledInputSources 2>/dev/null |
+    sed -n -e 's/.*KeyboardLayout Name" = \(.*\);/\1/p' -e 's/.*Bundle ID" = "\(.*\)";/\1/p' |
+    tr -d '"')
+if printf '%s\n' "$enabled" | grep -Fxq 'US (Anywhere)'; then
+    layout_enabled=yes
+else
+    layout_enabled=no
+    ng "US (Anywhere) が有効でない → 追加するまで既存の英字レイアウトを残す"
+fi
+printf '%s\n' "$enabled" | while read -r s; do
+    case "$s" in
+        ABC|USInternational-PC)
+            if [ "$layout_enabled" = yes ]; then
+                ng "$s ← Ctrl+Space の巡回先になる。外すこと"
+            else
+                info "$s ← US (Anywhere) が有効になるまで残す"
+            fi ;;
+        '') ;;
+        *) ok "$s" ;;
+    esac
+done
+
+echo "=== ことえりのローマ字レイアウト ==="
+k=$(defaults read com.apple.inputmethod.Kotoeri JIMPrefRomajiKeyboardLayoutKey 2>/dev/null)
+if [ "$k" = "com.apple.keylayout.Australian" ]; then
+    ok "$k"
+else
+    ng "${k:-未設定} → $D/bin/us-anywhere-login.sh を実行"
+fi
+
+echo "=== ログイン時の自動選択 (LaunchAgent) ==="
+if launchctl print "gui/$(id -u)/$LABEL_SELECT" >/dev/null 2>&1; then
+    ok "$LABEL_SELECT 登録済み"
+    [ -f "$D/log/select.log" ] && tail -n 5 "$D/log/select.log" | sed 's/^/      /'
+else
+    ng "未登録 → launchctl bootstrap gui/\$(id -u) ~/Library/LaunchAgents/$LABEL_SELECT.plist"
+fi
+
+echo "=== 日英切り替え (IMESwitch) ==="
+if launchctl print "gui/$(id -u)/$LABEL_IMESWITCH" 2>/dev/null | grep -q "state = running"; then
+    ok "$LABEL_IMESWITCH 稼働中"
+    # ログは追記されるので、最後の起動(最初に出る「登録 Ctrl+Option+T」行)以降だけを見る
+    log="$D/log/imeswitch.log"
+    start=$(grep -n '登録 Ctrl+Option+T ' "$log" 2>/dev/null | tail -n 1 | cut -d: -f1)
+    if [ -n "$start" ] && tail -n +"$start" "$log" | grep -q "右コマンド単独押しの検出を開始"; then
+        ok "右コマンド単独押し = 日英トグル"
+    else
+        ng "アクセシビリティ未許可 → システム設定に $D/IMESwitch.app を追加し、launchctl kickstart -k gui/\$(id -u)/$LABEL_IMESWITCH"
+    fi
+    if [ -n "$start" ] && tail -n +"$start" "$log" | grep -q '登録 .*: 失敗'; then
+        ng "ホットキーの登録に失敗 → $log を確認"
+    elif [ -n "$start" ]; then
+        ok "Ctrl+Option+T=トグル / J=日本語 / E=英数"
+    else
+        ng "ホットキーの登録結果を確認できない → $log を確認"
+    fi
+else
+    ng "停止中 → launchctl kickstart -k gui/\$(id -u)/$LABEL_IMESWITCH"
+fi
+
+echo "=== Karabiner のキーボードタイプ(任意) ==="
+kj="$HOME/.config/karabiner/karabiner.json"
+if [ -f "$kj" ]; then
+    kt=$(python3 -c "
+import json,sys
+d=json.load(open(sys.argv[1]))
+for p in d.get('profiles',[]):
+    if p.get('selected'):
+        print(p.get('virtual_hid_keyboard',{}).get('keyboard_type_v2',''))
+" "$kj" 2>/dev/null)
+    info "keyboard_type_v2 = ${kt:-不明}(ansi なら内蔵キーボードの直打ちも US 配列になる。リモート操作には無関係)"
+else
+    info "Karabiner 未使用(リモート操作には不要)"
+fi

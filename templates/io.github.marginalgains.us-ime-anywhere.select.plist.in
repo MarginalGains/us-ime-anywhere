@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- install.sh が __DEST__ を置き換えて ~/Library/LaunchAgents に置く -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.marginalgains.us-ime-anywhere.select</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>__DEST__/bin/us-anywhere-login.sh</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>__DEST__/log/select.log</string>
+	<key>StandardErrorPath</key>
+	<string>__DEST__/log/select.log</string>
+</dict>
+</plist>
