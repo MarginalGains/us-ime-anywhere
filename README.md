@@ -83,7 +83,7 @@ Jump Desktop 越しの日英切り替えには固有の問題が 2 つあり、�
 |---|---|
 | **右コマンド単独押し** | **日英トグル。常用はこれ** |
 | `Ctrl+Option+T` | 日英トグル(150 ms 以内の 2 回目は捨てる) |
-| `Cmd+Ctrl+Option+T` | 同上(Cmd が押されたまま届く場合の保険) |
+| `Cmd+Ctrl+Option+T` | 同上(クライアント側のショートカットと競合するときにも使える) |
 | `Ctrl+Option+J` | 設定した日本語入力ソースにする |
 | `Ctrl+Option+E` | 英数にする(冪等) |
 
@@ -130,11 +130,14 @@ Jump Desktop 越しの日英切り替えには固有の問題が 2 つあり、�
 |---|---|---|
 | Jump Desktop | [jump-desktop-right-command.json](karabiner/jump-desktop-right-command.json) | Jump Desktop が前面のとき、右 Command をそのままリモートに送る |
 | Apple の画面共有 / Apple Remote Desktop | [apple-screen-sharing-right-command.json](karabiner/apple-screen-sharing-right-command.json) | クライアントアプリが前面のとき、右 Command 単押しを `Ctrl+Option+T` に変換する |
-| ユニバーサルコントロール | [universal-control-right-command.json](karabiner/universal-control-right-command.json) | 前面アプリにかかわらず、右 Command 単押しを `Ctrl+Option+T` に変換する。Apple の画面共有でも使える |
+| ユニバーサルコントロール | [universal-control-right-command.json](karabiner/universal-control-right-command.json) | 前面アプリにかかわらず、右 Command 単押しを `Ctrl+Option+T` に変換する |
+| 右 Command を日英切り替え専用にする | [right-command-ime-only.json](karabiner/right-command-ime-only.json) | Apple の画面共有・Apple Remote Desktop が前面なら `Cmd+Ctrl+Option+T`、それ以外では `Ctrl+Option+T` を送る |
 
-ユニバーサルコントロール用ルールは、クライアント自身を操作しているときにも効きます。クライアントでも右 Command で日英を切り替えるには、クライアントの「キーボードショートカット → 入力ソース → 前の入力ソースを選択」に `Ctrl+Option+T` を割り当てます。Jump Desktop 用ルールも使う場合は、Jump Desktop 用をユニバーサルコントロール用より上に置きます。
+画面共有用とユニバーサルコントロール用の単押しルールは、右 Command を別のキーと同時に押すと Command として扱います。右 Command を離す前に W を押してタブが閉じる場合は、これらを専用ルールに置き換えます。専用ルールは右 Command を押した時点で切り替え用のキーを一度送ります。Command ショートカットには左 Command を使います。
 
-リモートの入力欄で `Ctrl+Option+T` が両方向に動作することを確認してから、右 Command 単押しを試します。Google 日本語入力では、英字を入力してから日本語に戻し、`nihongo` → Space で「日本語」に変換できることも確認します。
+ユニバーサルコントロール用と専用ルールは、クライアント自身を操作しているときにも効きます。クライアントでも右 Command で日英を切り替えるには、クライアントの「キーボードショートカット → 入力ソース → 前の入力ソースを選択」に `Ctrl+Option+T` を割り当てます。この割り当てで Apple Remote Desktop の切り替えが止まる場合は、アプリが前面のときだけ Command を足して送る専用ルールを使います。Jump Desktop 用ルールも使う場合は、Jump Desktop 用をこれらのルールより上に置きます。
+
+リモートの入力欄でルールが送るショートカットを手で押し、日英両方向に切り替わることを確認してから、右 Command を試します。専用ルールの `Cmd+Ctrl+Option+T` を手で試すときは左 Command を使います。Google 日本語入力では、英字を入力してから日本語に戻し、`nihongo` → Space で「日本語」に変換できることも確認します。
 
 ### 状態確認
 
@@ -191,6 +194,7 @@ LaunchAgent・`USAnywhere.keylayout`・`~/.local/share/us-ime-anywhere` の実�
 
 - 記号補正は Jump Desktop で JIS 内蔵キーボードの Mac を操作する構成で確認しました。
 - ABC と Google 日本語入力のトグルは、US 配列の Mac 同士で Apple の画面共有とユニバーサルコントロールを使って確認しました。他のリモートデスクトップ製品、IME、記号補正との併用は未確認です。
+- 右 Command 専用ルールでの日英切り替えは Apple Remote Desktop で確認しました。このルールでのユニバーサルコントロールの実機確認は残っています。
 - `install.sh` / `uninstall.sh` は手作業で組んだ環境を整理して作ったもので、まっさらな環境での通し実行はまだ確認していません。
 - `karabiner/jump-desktop-right-command.json` は作者が使っている条件(`frontmost_application_if` `^com\.p5sys\.jump\.`)をもとに書いたルール例で、このファイルそのものの取り込みは確認していません。
 
