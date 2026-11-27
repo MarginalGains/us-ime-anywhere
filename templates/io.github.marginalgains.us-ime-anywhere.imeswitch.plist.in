@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- install.sh が __DEST__ / __ROMAN_ID__ を置き換えて ~/Library/LaunchAgents に置く -->
+<!-- install.sh が __DEST__ / __ROMAN_ID__ / __JAPANESE_ID__ を置き換える -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>
@@ -10,6 +10,8 @@
 		<string>__DEST__/IMESwitch.app/Contents/MacOS/imeswitch</string>
 		<string>--roman</string>
 		<string>__ROMAN_ID__</string>
+		<string>--japanese</string>
+		<string>__JAPANESE_ID__</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

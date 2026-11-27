@@ -1,17 +1,13 @@
 # us-ime-anywhere
 
-**English summary:** Fixes two problems when you control a Mac with a JIS built-in keyboard from a Mac with a US (ANSI) keyboard over Jump Desktop: symbols come out in JIS positions (e.g. `Shift+-` gives `=`), and the right-Command IME toggle does not work.
-It ships a custom keyboard layout, "US (Anywhere)", that resolves every keyboard type as ANSI, plus IMESwitch, a small menu-less agent that toggles Japanese/English on a lone right-Command press.
+**English summary:** IMESwitch toggles Japanese/English input on a Mac from a right-Command tap, with client-side Karabiner rules for Jump Desktop, Apple Screen Sharing, and Universal Control. It supports Apple Japanese Input and Google Japanese Input. The optional "US (Anywhere)" layout fixes misplaced symbols when controlling a Mac with a JIS keyboard from a US (ANSI) keyboard over Jump Desktop.
 macOS only. The documentation below is in Japanese.
 
 ---
 
-US 配列キーボードの Mac から、JIS 内蔵キーボードの Mac をリモートデスクトップ(Jump Desktop)で操作したときに起きる次の 2 つを直すツール一式です。
+Mac を別の Mac から操作するときに、右 Command 単押しで日英を切り替えるツール一式です。Jump Desktop、Apple の画面共有、ユニバーサルコントロール用の設定例があります。Jump Desktop で US 配列から JIS 内蔵キーボードの Mac を操作するときの記号ズレには、US (Anywhere) レイアウトを使えます。
 
-- 記号が JIS 配列で解釈されてズレる(`Shift + -` が `=` になる、など)
-- 右コマンドでの日英切り替えが効かない
-
-以下、操作される側(JIS 内蔵キーボードの Mac)を**リモート**、操作する側(US キーボードの Mac)を**クライアント**と書きます。このリポジトリのものはリモートに入れます。クライアントには Karabiner-Elements のルールを 1 つ足します。
+以下、操作される側の Mac を**リモート**、キーボードを操作する側の Mac を**クライアント**と書きます。リモートに IMESwitch を入れ、クライアントには接続方法に応じた Karabiner-Elements のルールを追加します。
 
 ## どれを入れるか
 
@@ -22,7 +18,11 @@ US 配列キーボードの Mac から、JIS 内蔵キーボードの Mac をリ
 
 IMESwitch だけを入れた場合、英数側の入力ソースは `com.apple.keylayout.ABC` になります。別のものにしたいときは `--roman <入力ソースID>` で指定します(例: `./install.sh --imeswitch-only --roman com.apple.keylayout.US`)。
 
-IMESwitch 単体では、システム設定 → キーボード → テキスト入力 → 入力ソースの「編集」から、日本語(ことえり)のローマ字入力と英数側の入力ソースの両方を追加して有効にしてください。英数側は既定では `ABC`、`--roman` を指定した場合は指定した ID の入力ソースです。英数側の ID は `xcrun swift src/kbtool.swift list` で確認できます。この一覧には有効なキーボードレイアウトと、無効でも ID に `US` または `ABC` を含むレイアウトが表示されます。日本語のローマ字入力には `com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese` を使います。
+IMESwitch 単体では、リモートのシステム設定 → キーボード → テキスト入力 → 入力ソースの「編集」で、英数側と日本語側の両方を有効にしてください。日本語側の既定は macOS 標準の「日本語－ローマ字入力」(`com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese`)です。`--japanese <入力ソースID>` で変更できます。ABC と Google 日本語入力の「ひらがな」を使う場合は、両方を有効にして次を実行します。
+
+    ./install.sh --imeswitch-only --japanese com.google.inputmethod.Japanese.base
+
+英数側の ID は `xcrun swift src/kbtool.swift list` で確認できます。この一覧には有効なキーボードレイアウトと、無効でも ID に `US` または `ABC` を含むレイアウトが表示されます。
 
 ## 何が起きているか
 
@@ -84,11 +84,12 @@ Jump Desktop 越しの日英切り替えには固有の問題が 2 つあり、�
 | **右コマンド単独押し** | **日英トグル。常用はこれ** |
 | `Ctrl+Option+T` | 日英トグル(150 ms 以内の 2 回目は捨てる) |
 | `Cmd+Ctrl+Option+T` | 同上(Cmd が押されたまま届く場合の保険) |
-| `Ctrl+Option+J` | 日本語(ことえり)にする(冪等) |
+| `Ctrl+Option+J` | 設定した日本語入力ソースにする |
 | `Ctrl+Option+E` | 英数にする(冪等) |
 
 - 右コマンドは修飾キーなので Carbon のホットキーにできず、`CGEventTap`(listenOnly)で拾っています。**アクセシビリティ権限が必要**です。イベントを横取りしないので、右コマンド + C などのショートカットはそのまま働きます。
-- 「単独押し」= 押してから離すまでに他のキー・他の修飾キー・マウス操作が一切なく、かつ 1 秒以内。この判定をリモート側で行うのが要点です。クライアントの Karabiner で `to_if_alone` を使うと判定がクライアント側の状態に基づくうえ、送出したホットキーが Cmd を握ったまま届くことがあり、作者の環境では 3 回に 1 回ほど失敗しました。右コマンド単独押しの経路では、試した 8 回すべて成功し二重発火は起きていません。
+- リモートで検出する「単独押し」は、押してから 1 秒以内に他のキー・修飾キー・マウス操作を挟まず離す操作です。Jump Desktop では、クライアントが右 Command をそのまま送る方式で試した 8 回すべてが成功しました。クライアントからホットキーを送る方式では Cmd が押されたまま届くことがあり、試した打鍵の約 3 回に 1 回で切り替えに失敗しました。
+- Google 日本語入力は、バックグラウンドから入力ソースを選択するとメニューバーが「ひらがな」になっても、入力欄では英字になることがあります。`com.google.inputmethod.Japanese.base` を指定した場合は、リモートで「かな」キーを送り、60 ms 後に入力ソースを選択します。「かな」キーの送信にはアクセシビリティの許可が必要です。
 - **`.app` バンドルにして `NSApplication` を動かすことが必須です。** Carbon のホットキーはアプリケーションのイベントディスパッチャ経由で配送されるため、素の実行ファイルでは `RegisterEventHotKey` が `noErr` を返してもイベントが届きませんでした。
 - `RegisterEventHotKey` は**全アプリからその組み合わせを奪います**。ターミナルで Option を Meta にしている場合の `C-M-t` などが効かなくなるので、衝突したら `src/imeswitch.swift` の組み合わせを変えてください。
 
@@ -96,9 +97,9 @@ Jump Desktop 越しの日英切り替えには固有の問題が 2 つあり、�
 
 ## インストール
 
-必要なもの: macOS 11 以降(`Info.plist` の `LSMinimumSystemVersion`。動作を確認したのは作者の環境のみ)、Xcode Command Line Tools(`xcode-select --install`)。
+必要なもの: macOS 11 以降(`Info.plist` の `LSMinimumSystemVersion`。対応する macOS の全バージョンでの動作は未確認)、Xcode Command Line Tools(`xcode-select --install`)。
 
-リモート(JIS 内蔵キーボードの Mac)で、**画面の前か Jump Desktop 越しのターミナルから**実行します(SSH セッションからだと入力ソースの有効化がすぐには反映されません)。
+リモートで、**ログイン中のデスクトップセッションのターミナルから**実行します(SSH セッションからだと入力ソースの有効化がすぐには反映されません)。
 
     git clone https://github.com/MarginalGains/us-ime-anywhere.git
     cd us-ime-anywhere
@@ -115,13 +116,25 @@ Jump Desktop 越しの日英切り替えには固有の問題が 2 つあり、�
 
 ### 手作業の手順
 
-1. **アクセシビリティの許可**(右コマンド単独押しに必要): システム設定 → プライバシーとセキュリティ → アクセシビリティ に `~/.local/share/us-ime-anywhere/IMESwitch.app` を追加して有効にし、IMESwitch を再起動します。
+1. **アクセシビリティの許可**(右 Command の検出と Google 日本語入力での「かな」キー送信に必要): システム設定 → プライバシーとセキュリティ → アクセシビリティ に `~/.local/share/us-ime-anywhere/IMESwitch.app` を追加して有効にし、IMESwitch を再起動します。
 
         launchctl kickstart -k gui/$(id -u)/io.github.marginalgains.us-ime-anywhere.imeswitch
 
    **アドホック署名なので、`install.sh` を再実行(再ビルド)するとこの許可が外れます。** 一覧から一度削除して追加し直してください。
 2. **US (Anywhere) 以外の英字レイアウトを外す**(全部入れた場合): まず `us-anywhere-status` で `US (Anywhere)` が有効と確認してから、システム設定 → キーボード → 入力ソース で `ABC`・`USInternational-PC` などを削除し、`US (Anywhere)` と日本語(ことえり)だけにします。`Ctrl+Space` の巡回先に残っていると、そこに入ったときに記号がズレます。外れないときは下の「ハマりどころ」を参照してください。
-3. **クライアントの Karabiner-Elements**: クライアントで右コマンドを別のキー(かな・英数など)に変換するルールを使っている場合、Jump Desktop が前面のときだけ右コマンドを素通しにする必要があります。`karabiner/jump-desktop-right-command.json` を `~/.config/karabiner/assets/complex_modifications/` に置き、Karabiner-Elements の Complex Modifications → Add rule から有効にして、**右コマンドを変換する既存ルールより上**に並べてください(Karabiner は上のルールから順に評価します)。条件は `frontmost_application_if` の `^com\.p5sys\.jump\.` です。
+### クライアントの Karabiner-Elements
+
+接続方法に合う JSON をクライアントの `~/.config/karabiner/assets/complex_modifications/` に置き、Karabiner-Elements の **Complex Modifications → Add predefined rule** から有効にします。右 Command を英数・かなに変換する既存ルールより上に置きます。`Add your own rule` のエディターを使う場合は、ファイル全体ではなく `rules[0]` のオブジェクトを貼り付けます。
+
+| 接続方法 | ルール | 動作 |
+|---|---|---|
+| Jump Desktop | [jump-desktop-right-command.json](karabiner/jump-desktop-right-command.json) | Jump Desktop が前面のとき、右 Command をそのままリモートに送る |
+| Apple の画面共有 / Apple Remote Desktop | [apple-screen-sharing-right-command.json](karabiner/apple-screen-sharing-right-command.json) | クライアントアプリが前面のとき、右 Command 単押しを `Ctrl+Option+T` に変換する |
+| ユニバーサルコントロール | [universal-control-right-command.json](karabiner/universal-control-right-command.json) | 前面アプリにかかわらず、右 Command 単押しを `Ctrl+Option+T` に変換する。Apple の画面共有でも使える |
+
+ユニバーサルコントロール用ルールは、クライアント自身を操作しているときにも効きます。クライアントでも右 Command で日英を切り替えるには、クライアントの「キーボードショートカット → 入力ソース → 前の入力ソースを選択」に `Ctrl+Option+T` を割り当てます。Jump Desktop 用ルールも使う場合は、Jump Desktop 用をユニバーサルコントロール用より上に置きます。
+
+リモートの入力欄で `Ctrl+Option+T` が両方向に動作することを確認してから、右 Command 単押しを試します。Google 日本語入力では、英字を入力してから日本語に戻し、`nihongo` → Space で「日本語」に変換できることも確認します。
 
 ### 状態確認
 
@@ -172,13 +185,12 @@ LaunchAgent・`USAnywhere.keylayout`・`~/.local/share/us-ime-anywhere` の実�
 
 - **自作レイアウトを Apple の名前空間で登録する。** `.bundle` 化して `KLInfo_<name>` の `TISInputSourceID` に `com.apple.keylayout.USAnywhere` を指定し、ことえりに受け付けさせようとしましたが、Apple の名前空間は予約されていて TIS に登録されませんでした。
 - **クライアントの Karabiner で右コマンドを `japanese_kana` / `japanese_eisuu` に変換する。** リモートに届きません(上記)。
-- **クライアントの Karabiner の `to_if_alone` でホットキーを送る。** 不安定でした(上記)。
+- **Jump Desktop でクライアントの Karabiner の `to_if_alone` からホットキーを送る。** 検証環境では不安定でした。
 
 ## 未検証のこと
 
-- 検証したのは作者の環境(Jump Desktop、JIS 内蔵キーボードの Mac 1 台)だけです。macOS の他のバージョン・他の機種での動作は確かめていません。
-- Apple Remote Desktop / 画面共有、その他のリモートデスクトップ製品経由で同じ問題が起きるか、このツールで直るかは未検証です。
-- ことえり以外の日本語入力(Google 日本語入力など)との組み合わせは未検証です。
+- 記号補正は Jump Desktop で JIS 内蔵キーボードの Mac を操作する構成で確認しました。
+- ABC と Google 日本語入力のトグルは、US 配列の Mac 同士で Apple の画面共有とユニバーサルコントロールを使って確認しました。他のリモートデスクトップ製品、IME、記号補正との併用は未確認です。
 - `install.sh` / `uninstall.sh` は手作業で組んだ環境を整理して作ったもので、まっさらな環境での通し実行はまだ確認していません。
 - `karabiner/jump-desktop-right-command.json` は作者が使っている条件(`frontmost_application_if` `^com\.p5sys\.jump\.`)をもとに書いたルール例で、このファイルそのものの取り込みは確認していません。
 
@@ -194,7 +206,7 @@ LaunchAgent・`USAnywhere.keylayout`・`~/.local/share/us-ime-anywhere` の実�
 | `scripts/us-anywhere-login.sh` | LaunchAgent から呼ばれる起動スクリプト(選択 + ことえり設定の復元) |
 | `scripts/us-anywhere-status` | 状態確認 |
 | `templates/` | `IMESwitch.app` の `Info.plist` と LaunchAgent の plist テンプレート |
-| `karabiner/jump-desktop-right-command.json` | クライアント用の Karabiner-Elements ルール |
+| `karabiner/` | Jump Desktop、Apple の画面共有、ユニバーサルコントロール用の Karabiner-Elements ルール |
 
 ## ライセンス
 

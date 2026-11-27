@@ -6,6 +6,8 @@
 #   ./install.sh --imeswitch-only --roman <入力ソースID>
 #                                    IMESwitch だけを入れ、英数側の入力ソースを指定する
 #
+#   --japanese <入力ソースID>        日本語側の入力ソースを指定する(既定はことえり)
+#
 # 何度実行してもよい(既存の LaunchAgent は止めてから入れ直す)。
 # アクセシビリティの許可など、スクリプトでできない手順は README を参照。
 
@@ -19,13 +21,21 @@ KL_DIR="$HOME/Library/Keyboard Layouts"
 GUI="gui/$(id -u)"
 
 mode=full
+japanese=com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese
 roman=
 while [ $# -gt 0 ]; do
     case "$1" in
         --imeswitch-only) mode=imeswitch ;;
         --roman) [ $# -ge 2 ] || { echo "--roman には入力ソースIDを指定する" >&2; exit 2; }
                  roman=$2; shift ;;
-        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+        --japanese)
+            case "${2-}" in
+                ''|-*) echo "--japanese には入力ソースIDを指定する" >&2; exit 2 ;;
+            esac
+            japanese=$2
+            shift
+            ;;
+        -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
         *) echo "不明な引数: $1" >&2; exit 2 ;;
     esac
     shift
@@ -41,7 +51,7 @@ if [ "$mode" = imeswitch ] && { [ -f "$DEST/layout-installed" ] || [ -f "$LA_DIR
 fi
 command -v xcrun >/dev/null 2>&1 || die "xcrun が無い。xcode-select --install で Command Line Tools を入れる"
 # plist(XML)と sed の置換を壊す文字はパスに許さない
-case "$DEST$roman" in *'&'*|*'<'*|*'>'*|*'|'*|*'\'*) die "パスか入力ソースIDに使えない文字(& < > | \\)が含まれる" ;; esac
+case "$DEST$roman$japanese" in *'&'*|*'<'*|*'>'*|*'|'*|*'\'*) die "パスか入力ソースIDに使えない文字(& < > | \\)が含まれる" ;; esac
 
 # ---- 1. ビルド(ここで失敗したら何も変更しない) ----
 BUILD=$(mktemp -d "${TMPDIR:-/tmp}/us-ime-anywhere.XXXXXX")
@@ -69,7 +79,9 @@ codesign --force --sign - "$BUILD_APP"     # 再署名するとアクセシビ�
 render() {
     src="$REPO/templates/$NS.$1.plist.in"
     dst="$BUILD/$NS.$1.plist"
-    sed -e "s|__DEST__|$DEST|g" -e "s|__ROMAN_ID__|$roman|g" "$src" > "$dst"
+    sed -e "s|__DEST__|$DEST|g" \
+        -e "s|__ROMAN_ID__|$roman|g" \
+        -e "s|__JAPANESE_ID__|$japanese|g" "$src" > "$dst"
     plutil -lint "$dst" >/dev/null || die "$dst の形式が不正"
 }
 render imeswitch
@@ -136,10 +148,9 @@ cat <<EOF
 残りの手作業(README 参照):
   1. システム設定 → プライバシーとセキュリティ → アクセシビリティ に
      $APP
-     を追加して有効にし、次を実行する(右コマンド単独押しのトグルに必要):
+     を追加して有効にし、次を実行する(右コマンド単独押しと Google 日本語入力の起動に必要):
        launchctl kickstart -k $GUI/$NS.imeswitch
-  2. 操作する側の Mac で Karabiner-Elements を使っているなら、
-     karabiner/jump-desktop-right-command.json のルールを入れる
+  2. 操作する側の Mac には、README の接続方法に対応する Karabiner-Elements のルールを入れる
 EOF
 if [ "$mode" = full ]; then
     if [ "$layout_enabled" = yes ]; then

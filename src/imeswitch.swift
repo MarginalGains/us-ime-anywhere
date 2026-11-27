@@ -23,6 +23,7 @@ func argValue(_ name: String, _ fallback: String) -> String {
     guard let i = a.firstIndex(of: name), i + 1 < a.count else { return fallback }
     return a[i + 1]
 }
+let googleHiraganaID = "com.google.inputmethod.Japanese.base"
 let japanese = argValue("--japanese", "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese")
 let roman    = argValue("--roman", "org.unknown.keylayout.USAnywhere")
 
@@ -42,12 +43,49 @@ func currentID() -> String {
     guard let s = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return "" }
     return idOf(s)
 }
-func selectSource(_ id: String) {
+func inputSource(_ id: String) -> TISInputSource? {
     let all = (TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource]) ?? []
-    guard let s = all.first(where: { idOf($0) == id }) else { log("見つからない: \(id)"); return }
+    return all.first { idOf($0) == id }
+}
+func selectSource(_ id: String) {
+    guard let s = inputSource(id) else { log("見つからない: \(id)"); return }
     log("切替 → \(id) (\(TISSelectInputSource(s)))")
 }
+var pendingJapaneseSelection: DispatchWorkItem?
+
 func setTo(_ id: String) {
+    pendingJapaneseSelection?.cancel()
+    pendingJapaneseSelection = nil
+
+    // バックグラウンドの TISSelectInputSource だけだと、Google 日本語入力が
+    // 前面の入力欄で有効にならないことがある。各入力欄に届く「かな」で先に起動する。
+    if id == japanese && japanese == googleHiraganaID {
+        guard inputSource(id) != nil else {
+            log("見つからない: \(id)")
+            return
+        }
+        guard CGPreflightPostEventAccess(),
+              let source = CGEventSource(stateID: .privateState),
+              let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_JIS_Kana), keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_JIS_Kana), keyDown: false) else {
+            log("かなキーを送信できない — 入力ソースのみ選択")
+            selectSource(id)
+            return
+        }
+        down.flags = []
+        up.flags = []
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        log("かなキーを送信")
+        let selection = DispatchWorkItem {
+            pendingJapaneseSelection = nil
+            selectSource(japanese)
+        }
+        pendingJapaneseSelection = selection
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(60), execute: selection)
+        return
+    }
+
     if currentID() == id { log("既に \(id) — 何もしない"); return }
     selectSource(id)
 }
@@ -59,7 +97,7 @@ func toggle(_ via: String) {
     }
     lastToggle = Date()
     log("[\(via)] トグル")
-    selectSource(currentID() == japanese ? roman : japanese)
+    setTo(currentID() == japanese ? roman : japanese)
 }
 
 // ---- A. Carbon グローバルホットキー（権限不要）----

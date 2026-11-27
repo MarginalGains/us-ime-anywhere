@@ -1,0 +1,21 @@
+{
+  "title": "ユニバーサルコントロールで右 Command で日英を切り替える",
+  "rules": [
+    {
+      "description": "右 Command 単押し → Control + Option + T（ユニバーサルコントロール対応）",
+      "manipulators": [
+        {
+          "type": "basic",
+          "from": {
+            "key_code": "right_command",
+            "modifiers": { "optional": ["caps_lock"] }
+          },
+          "to": [{ "key_code": "right_command", "lazy": true }],
+          "to_if_alone": [
+            { "key_code": "t", "modifiers": ["left_control", "left_option"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

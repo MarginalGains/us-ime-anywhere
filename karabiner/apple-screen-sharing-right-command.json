@@ -1,0 +1,27 @@
+{
+  "title": "Apple の画面共有中に右 Command で日英を切り替える",
+  "rules": [
+    {
+      "description": "画面共有中の右 Command 単押し → Control + Option + T",
+      "manipulators": [
+        {
+          "type": "basic",
+          "from": {
+            "key_code": "right_command",
+            "modifiers": { "optional": ["caps_lock"] }
+          },
+          "to": [{ "key_code": "right_command", "lazy": true }],
+          "to_if_alone": [
+            { "key_code": "t", "modifiers": ["left_control", "left_option"] }
+          ],
+          "conditions": [
+            {
+              "type": "frontmost_application_if",
+              "bundle_identifiers": ["^com\\.apple\\.ScreenSharing$", "^com\\.apple\\.RemoteDesktop$"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
